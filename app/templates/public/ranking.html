@@ -34,8 +34,8 @@
 		</form>
 
 		{% if resultado_recente %}
-			{% set pontos_possiveis = resultado_recente.get('pontuacao_maxima', resultado_recente.total) %}
-			{% set acertos_recentes = resultado_recente.get('acertos', resultado_recente.pontuacao) %}
+			{% set pontos_possiveis = resultado_recente.get('pontuacao_maxima') or resultado_recente.get('total') or 0 %}
+			{% set acertos_recentes = resultado_recente.get('acertos') or resultado_recente.get('pontuacao') or 0 %}
 			{% set aproveitamento_recente = ((resultado_recente.pontuacao / pontos_possiveis) * 100)|round|int if pontos_possiveis > 0 else 0 %}
 			<section class="records-card ranking-latest-result" aria-labelledby="latest-result-heading" aria-live="polite">
 				<div class="ranking-latest-result-heading">
@@ -79,7 +79,7 @@
 								<strong>{{ percentual }}%</strong>
 							</div>
 							<div class="ranking-bar-track" role="progressbar" aria-label="Aproveitamento de {{ resultado.usuario.nome_usuario }}" aria-valuenow="{{ percentual }}" aria-valuemin="0" aria-valuemax="100">
-								<span class="ranking-bar-fill" style="width: {{ percentual }}%"></span>
+								<span class="ranking-bar-fill" style="width: {{ percentual }} %"></span>
 							</div>
 						</li>
 					{% endfor %}

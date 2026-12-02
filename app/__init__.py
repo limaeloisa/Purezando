@@ -5,12 +5,15 @@ import click
 from dotenv import load_dotenv
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
+from supabase import Client, create_client
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv(PROJECT_ROOT / "config.env")
+environment_database_driver = os.getenv("DB_DRIVER")
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -26,7 +29,34 @@ mysql_settings = ("DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT", "DB_NAME")
 default_database_driver = (
 	"mysql" if any(os.getenv(setting) for setting in mysql_settings) else "sqlite"
 )
-database_driver = (os.getenv("DB_DRIVER") or default_database_driver).lower()
+database_url = os.getenv("DATABASE_URL")
+supabase_url = os.getenv("SUPABASE_URL")
+supabase_key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+if bool(supabase_url) != bool(supabase_key):
+	raise ValueError(
+		"Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY juntos."
+	)
+
+database_url_driver = None
+if database_url:
+	if not database_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg2://")):
+		raise ValueError("DATABASE_URL deve usar um esquema PostgreSQL.")
+	database_url_driver = "postgresql"
+database_driver = (
+	database_url_driver
+	or environment_database_driver
+	or os.getenv("CURRENT_DATABASE")
+	or os.getenv("DB_DRIVER")
+	or default_database_driver
+).lower()
+if database_driver == "postgres":
+	database_driver = "postgresql"
+if supabase_url and not database_url and database_driver == "sqlite":
+	raise ValueError(
+		"Este app usa SQLAlchemy; configure DATABASE_URL com a conexão PostgreSQL "
+		"do Supabase. SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY não substituem "
+		"a URL do banco."
+	)
 if database_driver == "sqlite":
 	database_path = os.getenv(
 		"DB_PATH",
@@ -61,12 +91,72 @@ elif database_driver == "mysql":
 	app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
 		"connect_args": {"ssl": ssl_options}
 	}
+elif database_driver == "postgresql":
+	if database_url:
+		if database_url.startswith("postgres://"):
+			database_url = "postgresql://" + database_url[len("postgres://"):]
+		url_banco = make_url(database_url)
+		if url_banco.drivername not in ("postgres", "postgresql", "postgresql+psycopg2"):
+			raise ValueError("DATABASE_URL deve apontar para um banco PostgreSQL.")
+		url_banco = url_banco.set(drivername="postgresql+psycopg2")
+		query = dict(url_banco.query)
+		query["sslmode"] = os.getenv("DB_SSLMODE", query.get("sslmode", "require"))
+		url_banco = url_banco.set(query=query)
+	else:
+		database_username = os.getenv("DB_USERNAME") or os.getenv("DB_USER")
+		database_password = os.getenv("DB_PASSWORD")
+		database_host = os.getenv("DB_HOST")
+		database_name = os.getenv("DB_NAME")
+		missing_settings = [
+			name for name, value in (
+				("DB_USERNAME (ou DB_USER)", database_username),
+				("DB_PASSWORD", database_password),
+				("DB_HOST", database_host),
+				("DB_NAME", database_name)
+			) if not value
+		]
+		if missing_settings:
+			raise ValueError(
+				"Configure as variáveis PostgreSQL: " + ", ".join(missing_settings) + "."
+			)
+		url_banco = URL.create(
+			drivername="postgresql+psycopg2",
+			username=database_username,
+			password=database_password,
+			host=database_host,
+			port=int(os.getenv("DB_PORT", "6543")),
+			database=database_name,
+			query={"sslmode": os.getenv("DB_SSLMODE", "require")}
+		)
+	app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 else:
-	raise ValueError("DB_DRIVER deve ser 'mysql' ou 'sqlite'.")
+	raise ValueError(
+		"CURRENT_DATABASE/DB_DRIVER deve ser 'postgresql', 'mysql' ou 'sqlite'."
+	)
 
 app.config["SQLALCHEMY_DATABASE_URI"] = url_banco
 
+supabase_client: Client | None = None
+if supabase_url and supabase_key:
+	supabase_client = create_client(supabase_url, supabase_key)
+	app.extensions["supabase"] = supabase_client
+
 db = SQLAlchemy(app)
+
+
+@app.cli.command("test-db-connection")
+def test_database_connection():
+	try:
+		with db.engine.connect() as connection:
+			connection.execute(text("SELECT 1"))
+	except SQLAlchemyError as error:
+		app.logger.exception("Falha ao testar conexão com o banco")
+		raise click.ClickException(
+			"Não foi possível conectar. Confira DATABASE_URL e as configurações "
+			"de rede do Supabase."
+		) from error
+	click.echo("Conexão com o banco estabelecida.")
+
 
 try:
     import routes  # noqa: F401

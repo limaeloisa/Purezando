@@ -167,8 +167,61 @@ class PerguntaTests(unittest.TestCase):
         })
 
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(response.headers["Location"].startswith("/ranking?categoria="))
+        self.assertEqual(response.headers["Location"], "/resultado")
         self.assertEqual(db.session.query(ResultadoQuiz).count(), 1)
+
+        resultado_response = client.get("/resultado")
+        self.assertEqual(resultado_response.status_code, 200)
+        self.assertIn(b"Sua pontua", resultado_response.data)
+        self.assertIn(b"Ver ranking da categoria", resultado_response.data)
+
+    def test_ranking_renders_saved_results_and_recent_result(self):
+        jogador = Usuario(
+            nome="Jogador",
+            nome_usuario="jogador-teste",
+            senha="hash",
+            tipo_usuario="jogador"
+        )
+        db.session.add(jogador)
+        db.session.flush()
+
+        resultado = ResultadoQuiz(
+            usuario_id=jogador.id,
+            categoria=self.categoria.nome,
+            pontuacao=300,
+            pontuacao_maxima=300,
+            acertos=3,
+            total_perguntas=3
+        )
+        db.session.add(resultado)
+        db.session.commit()
+
+        client = app.test_client()
+        with client.session_transaction() as sessao:
+            sessao["usuario_id"] = jogador.id
+            sessao["tipo_usuario"] = "jogador"
+            sessao["resultado_quiz"] = {
+                "categoria": self.categoria.nome,
+                "categoria_id": self.categoria.id,
+                "pontuacao": 300,
+                "pontuacao_maxima": 300,
+                "acertos": 3,
+                "total": 3,
+                "resultado_id": resultado.id,
+                "persistido": True
+            }
+
+        response = client.get(
+            "/ranking",
+            query_string={"categoria": str(self.categoria.id)}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn("jogador-teste", html)
+        self.assertIn("300 / 300 pts", html)
+        self.assertIn("Sua posição", html)
+        self.assertIn("#1", html)
 
 
 if __name__ == "__main__":

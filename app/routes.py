@@ -348,9 +348,7 @@ def quiz():
             "resultado_id": resultado_id,
             "modo_teste": modo_teste
         }
-        if modo_teste:
-            return redirect(url_for("resultado"))
-        return redirect(url_for("ranking", categoria=categoria.id))
+        return redirect(url_for("resultado"))
 
     return render_template(
         "public/quiz.html",
@@ -388,7 +386,10 @@ def admin():
             "mysql": "MySQL",
             "sqlite": "SQLite"
         }.get(dialeto_banco, dialeto_banco.upper())
-        banco_ativo = f"{tipo_banco} · {nome_banco if dialeto_banco == 'mysql' else 'local'}"
+        banco_ativo = (
+            f"{tipo_banco} · "
+            f"{nome_banco if dialeto_banco != 'sqlite' else 'local'}"
+        )
         erro = None
     except SQLAlchemyError:
         app.logger.exception("Erro ao carregar usuários para o painel admin")
@@ -400,7 +401,7 @@ def admin():
         banco_ativo = None
         erro = (
             "Não foi possível conectar ao banco ou ele precisa de atualização. "
-            "Verifique DB_HOST/DB_PORT no config.env e rode "
+            "Verifique as variáveis de banco em .env/config.env e rode "
             "`python -m flask --app app init-db`."
         )
         status_code = 503
@@ -796,6 +797,24 @@ def ranking():
             consulta = consulta.filter(
                 ResultadoQuiz.categoria == categoria_selecionada.nome
             )
+        partidas = consulta.all()
+        for partida in partidas:
+            pontuacao_maxima = partida.pontuacao_maxima
+            if pontuacao_maxima <= 0:
+                pontuacao_maxima = partida.total_perguntas
+            partida.pontuacao_maxima_efetiva = pontuacao_maxima
+            partida.aproveitamento_efetivo = (
+                partida.pontuacao * 1.0 / pontuacao_maxima
+                if pontuacao_maxima > 0
+                else 0
+            )
+        partidas.sort(key=lambda partida: (
+            -partida.aproveitamento_efetivo,
+            -partida.pontuacao,
+            partida.criado_em or datetime.min,
+            partida.id
+        ))
+        resultados = partidas[:10]
         if resultado_recente and resultado_recente.get("resultado_id"):
             partida_recente = (
                 ResultadoQuiz.query
@@ -814,56 +833,18 @@ def ranking():
                     or partida_recente.categoria == categoria_selecionada.nome
                 )
             ):
-                aproveitamento_partida = (
-                    partida_recente.pontuacao * 1.0
-                    / partida_recente.pontuacao_maxima
-                )
-                aproveitamento_resultados = (
-                    ResultadoQuiz.pontuacao * 1.0
-                    / ResultadoQuiz.pontuacao_maxima
-                )
-                partidas_a_frente = (
-                    consulta
-                    .filter(ResultadoQuiz.pontuacao_maxima > 0)
-                    .filter(or_(
-                        aproveitamento_resultados > aproveitamento_partida,
-                        and_(
-                            aproveitamento_resultados == aproveitamento_partida,
-                            ResultadoQuiz.pontuacao > partida_recente.pontuacao
-                        ),
-                        and_(
-                            aproveitamento_resultados == aproveitamento_partida,
-                            ResultadoQuiz.pontuacao == partida_recente.pontuacao,
-                            ResultadoQuiz.criado_em < partida_recente.criado_em
-                        ),
-                        and_(
-                            aproveitamento_resultados == aproveitamento_partida,
-                            ResultadoQuiz.pontuacao == partida_recente.pontuacao,
-                            ResultadoQuiz.criado_em == partida_recente.criado_em,
-                            ResultadoQuiz.id < partida_recente.id
-                        )
-                    ))
-                    .count()
+                posicao_recente = next(
+                    (
+                        indice + 1
+                        for indice, partida in enumerate(partidas)
+                        if partida.id == partida_recente.id
+                    ),
+                    None
                 )
                 partida_no_ranking = {
-                    "posicao": partidas_a_frente + 1,
+                    "posicao": posicao_recente or len(partidas) + 1,
                     "resultado": partida_recente
                 }
-        aproveitamento = (
-            ResultadoQuiz.pontuacao * 1.0 / ResultadoQuiz.pontuacao_maxima
-        )
-        resultados = (
-            consulta
-            .filter(ResultadoQuiz.pontuacao_maxima > 0)
-            .order_by(
-                aproveitamento.desc(),
-                ResultadoQuiz.pontuacao.desc(),
-                ResultadoQuiz.criado_em.asc(),
-                ResultadoQuiz.id.asc()
-            )
-            .limit(10)
-            .all()
-        )
         erro = None
     except SQLAlchemyError:
         app.logger.exception("Erro ao carregar ranking")

@@ -11,7 +11,12 @@ dependencies = [
     "sqlalchemy",
     "python-dotenv",
     "click",
+    "psycopg2-binary",
     "pymysql",
     "cryptography",
+    "supabase",
     "werkzeug",
 ]
+
+[tool.vercel]
+entrypoint = "app:app"

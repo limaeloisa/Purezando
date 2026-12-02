@@ -11,6 +11,7 @@ __pycache__/
 # Credenciais e configurações locais
 .env
 .env.*
+!.env.example
 config.env
 admin-credentials.local.txt
 admin-credentials.txt
