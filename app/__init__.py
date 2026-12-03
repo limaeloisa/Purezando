@@ -25,20 +25,24 @@ app = Flask(
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY") or os.urandom(32)
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
+database_url = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_PRISMA_URL")
+    or os.getenv("POSTGRES_URL")
+)
+supabase_url = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
+supabase_key = (
+    os.getenv("SUPABASE_PUBLISHABLE_KEY")
+    or os.getenv("SUPABASE_ANON_KEY")
+    or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+)
+
 mysql_settings = ("DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT", "DB_NAME")
 default_database_driver = (
     "postgresql"
     if (supabase_url or os.getenv("DB_HOST", "").endswith("supabase.co"))
     else ("mysql" if any(os.getenv(setting) for setting in mysql_settings) else "sqlite")
 )
-
-database_url = os.getenv("DATABASE_URL")
-supabase_url = os.getenv("SUPABASE_URL")
-supabase_key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
-if bool(supabase_url) != bool(supabase_key):
-	raise ValueError(
-		"Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY juntos."
-	)
 
 database_url_driver = None
 if database_url:
