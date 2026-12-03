@@ -7,7 +7,7 @@ from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from supabase import Client, create_client
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from sqlalchemy.engine import URL, make_url
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +44,25 @@ default_database_driver = (
     if (supabase_url or os.getenv("DB_HOST", "").endswith("supabase.co"))
     else ("mysql" if any(os.getenv(setting) for setting in mysql_settings) else "sqlite")
 )
+
+
+def parse_postgresql_url(value: str) -> URL:
+    try:
+        url = make_url(value)
+    except (ArgumentError, ValueError) as error:
+        raise ValueError(
+            "DATABASE_URL inválida. Copie a URL completa em Supabase → "
+            "Connect → Transaction pooler."
+        ) from error
+    if url.drivername not in ("postgres", "postgresql", "postgresql+psycopg2"):
+        raise ValueError("DATABASE_URL deve apontar para um banco PostgreSQL.")
+    if not url.host:
+        raise ValueError(
+            "DATABASE_URL precisa incluir o host do banco. Use a URL completa "
+            "do Transaction pooler do Supabase."
+        )
+    return url
+
 
 database_url_driver = None
 if database_url:
@@ -101,13 +120,7 @@ elif database_driver == "mysql":
 	}
 elif database_driver == "postgresql":
 	if database_url:
-		url_banco = make_url(database_url)
-		if url_banco.host and "pooler.supabase.com" in url_banco.host and url_banco.username == "postgres":
-			url_banco = url_banco.set(username="postgres.kqpsvypbaekxpfzxezfa")
-
-		url_banco = make_url(database_url)
-		if url_banco.drivername not in ("postgres", "postgresql", "postgresql+psycopg2"):
-			raise ValueError("DATABASE_URL deve apontar para um banco PostgreSQL.")
+		url_banco = parse_postgresql_url(database_url)
 		url_banco = url_banco.set(drivername="postgresql+psycopg2")
 		query = dict(url_banco.query)
 		query["sslmode"] = os.getenv("DB_SSLMODE", query.get("sslmode", "require"))
@@ -128,6 +141,11 @@ elif database_driver == "postgresql":
 		if missing_settings:
 			raise ValueError(
 				"Configure as variáveis PostgreSQL: " + ", ".join(missing_settings) + "."
+			)
+		if "://" in database_host or "/" in database_host:
+			raise ValueError(
+				"DB_HOST deve conter somente o hostname mostrado em "
+				"Supabase → Connect → Transaction pooler."
 			)
 		url_banco = URL.create(
 			drivername="postgresql+psycopg2",

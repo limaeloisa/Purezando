@@ -4,7 +4,7 @@ import unittest
 os.environ["DB_DRIVER"] = "sqlite"
 os.environ["DB_PATH"] = ":memory:"
 
-from app import app, db
+from app import app, db, parse_postgresql_url
 from app.models.categoria import Categoria
 from app.models.pergunta import Pergunta
 from app.models.resultado_quiz import ResultadoQuiz
@@ -13,6 +13,21 @@ from app.routes import ler_pergunta_form, pergunta_duplicada
 
 
 class PerguntaTests(unittest.TestCase):
+    def test_pooler_url_preserves_its_username_and_host(self):
+        url = parse_postgresql_url(
+            "postgresql://postgres.projeto:senha-falsa@pooler.example:6543/postgres"
+        )
+
+        self.assertEqual(url.username, "postgres.projeto")
+        self.assertEqual(url.host, "pooler.example")
+        self.assertEqual(url.port, 6543)
+
+    def test_invalid_database_url_reports_missing_connection_details(self):
+        with self.assertRaisesRegex(ValueError, "Transaction pooler"):
+            parse_postgresql_url(
+                "postgresql://postgres.projeto:senha-falsa@://supabase.com"
+            )
+
     def setUp(self):
         app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
         self.app_context = app.app_context()
