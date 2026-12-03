@@ -27,8 +27,11 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 mysql_settings = ("DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT", "DB_NAME")
 default_database_driver = (
-	"mysql" if any(os.getenv(setting) for setting in mysql_settings) else "sqlite"
+    "postgresql"
+    if (supabase_url or os.getenv("DB_HOST", "").endswith("supabase.co"))
+    else ("mysql" if any(os.getenv(setting) for setting in mysql_settings) else "sqlite")
 )
+
 database_url = os.getenv("DATABASE_URL")
 supabase_url = os.getenv("SUPABASE_URL")
 supabase_key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
