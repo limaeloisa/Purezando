@@ -101,8 +101,9 @@ elif database_driver == "mysql":
 	}
 elif database_driver == "postgresql":
 	if database_url:
-if url_banco.host and "pooler.supabase.com" in url_banco.host and url_banco.username == "postgres":
-    url_banco = url_banco.set(username="postgres.kqpsvypbaekxpfzxezfa")
+		url_banco = make_url(database_url)
+		if url_banco.host and "pooler.supabase.com" in url_banco.host and url_banco.username == "postgres":
+			url_banco = url_banco.set(username="postgres.kqpsvypbaekxpfzxezfa")
 
 		url_banco = make_url(database_url)
 		if url_banco.drivername not in ("postgres", "postgresql", "postgresql+psycopg2"):
