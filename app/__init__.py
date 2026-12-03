@@ -103,7 +103,7 @@ elif database_driver == "postgresql":
 	if database_url:
 if url_banco.host and "pooler.supabase.com" in url_banco.host and url_banco.username == "postgres":
     url_banco = url_banco.set(username="postgres.kqpsvypbaekxpfzxezfa")
-	
+
 		url_banco = make_url(database_url)
 		if url_banco.drivername not in ("postgres", "postgresql", "postgresql+psycopg2"):
 			raise ValueError("DATABASE_URL deve apontar para um banco PostgreSQL.")
@@ -168,9 +168,9 @@ def test_database_connection():
 
 
 try:
-    import routes  # noqa: F401
-except ImportError:  # pragma: no cover
-    from . import routes  # noqa: F401
+    import routes 
+except ImportError:  
+    from . import routes  
 
 
 def migrate_database_schema():
