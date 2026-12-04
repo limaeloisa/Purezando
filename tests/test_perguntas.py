@@ -1,10 +1,12 @@
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ["DB_DRIVER"] = "sqlite"
 os.environ["DB_PATH"] = ":memory:"
 
 from app import app, db, parse_postgresql_url
+from config import Config
 from app.models.categoria import Categoria
 from app.models.pergunta import Pergunta
 from app.models.resultado_quiz import ResultadoQuiz
@@ -27,6 +29,24 @@ class PerguntaTests(unittest.TestCase):
             parse_postgresql_url(
                 "postgresql://postgres.projeto:senha-falsa@://supabase.com"
             )
+
+    def test_config_builds_supabase_url_from_lowercase_environment_variables(self):
+        with patch.dict(os.environ, {
+            "user": "postgres.project",
+            "password": "test@pass/word",
+            "host": "aws-0-test.pooler.supabase.com",
+            "port": "6543",
+            "dbname": "postgres",
+        }, clear=True):
+            url = Config.get_uri()
+
+        self.assertEqual(url.drivername, "postgresql+psycopg2")
+        self.assertEqual(url.username, "postgres.project")
+        self.assertEqual(url.password, "test@pass/word")
+        self.assertEqual(url.host, "aws-0-test.pooler.supabase.com")
+        self.assertEqual(url.port, 6543)
+        self.assertEqual(url.database, "postgres")
+        self.assertEqual(url.query["sslmode"], "require")
 
     def setUp(self):
         app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"

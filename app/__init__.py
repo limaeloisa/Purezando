@@ -1,20 +1,13 @@
-import os
 from pathlib import Path
 
 import click
-from dotenv import load_dotenv
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from supabase import Client, create_client
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import ArgumentError, SQLAlchemyError
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import SQLAlchemyError
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if not os.getenv("VERCEL"):
-    load_dotenv(PROJECT_ROOT / ".env")
-    load_dotenv(PROJECT_ROOT / "config.env")
-environment_database_driver = os.getenv("DB_DRIVER")
+from config import Config, parse_postgresql_url, supabase_key, supabase_url
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -23,146 +16,7 @@ app = Flask(
     template_folder=str(BASE_DIR / "templates"),
     static_folder=str(BASE_DIR / "static")
 )
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY") or os.urandom(32)
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-
-database_url = (
-    os.getenv("DATABASE_URL")
-    or os.getenv("POSTGRES_PRISMA_URL")
-    or os.getenv("POSTGRES_URL")
-)
-supabase_url = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
-supabase_key = (
-    os.getenv("SUPABASE_PUBLISHABLE_KEY")
-    or os.getenv("SUPABASE_ANON_KEY")
-    or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
-)
-
-mysql_settings = ("DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT", "DB_NAME")
-default_database_driver = (
-    "postgresql"
-    if (supabase_url or os.getenv("DB_HOST", "").endswith("supabase.co"))
-    else ("mysql" if any(os.getenv(setting) for setting in mysql_settings) else "sqlite")
-)
-
-
-def parse_postgresql_url(value: str) -> URL:
-    try:
-        url = make_url(value)
-    except (ArgumentError, ValueError) as error:
-        raise ValueError(
-            "DATABASE_URL inválida. Copie a URL completa em Supabase → "
-            "Connect → Transaction pooler."
-        ) from error
-    if url.drivername not in ("postgres", "postgresql", "postgresql+psycopg2"):
-        raise ValueError("DATABASE_URL deve apontar para um banco PostgreSQL.")
-    if not url.host:
-        raise ValueError(
-            "DATABASE_URL precisa incluir o host do banco. Use a URL completa "
-            "do Transaction pooler do Supabase."
-        )
-    return url
-
-
-database_url_driver = None
-if database_url:
-	if not database_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg2://")):
-		raise ValueError("DATABASE_URL deve usar um esquema PostgreSQL.")
-	database_url_driver = "postgresql"
-database_driver = (
-	database_url_driver
-	or environment_database_driver
-	or os.getenv("CURRENT_DATABASE")
-	or os.getenv("DB_DRIVER")
-	or default_database_driver
-).lower()
-if database_driver == "postgres":
-	database_driver = "postgresql"
-if supabase_url and not database_url and database_driver == "sqlite":
-	raise ValueError(
-		"Este app usa SQLAlchemy; configure DATABASE_URL com a conexão PostgreSQL "
-		"do Supabase. SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY não substituem "
-		"a URL do banco."
-	)
-if database_driver == "sqlite":
-	database_path = os.getenv(
-		"DB_PATH",
-		str(PROJECT_ROOT / "instance" / "purezando.sqlite3")
-	)
-	if database_path != ":memory:":
-		database_file = Path(database_path)
-		if not database_file.is_absolute():
-			database_file = PROJECT_ROOT / database_file
-		database_file = database_file.resolve()
-		database_file.parent.mkdir(parents=True, exist_ok=True)
-		database_path = str(database_file)
-	url_banco = URL.create("sqlite", database=database_path)
-	app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
-		"connect_args": {"check_same_thread": False}
-	}
-elif database_driver == "mysql":
-	url_banco = URL.create(
-		drivername="mysql+pymysql",
-		username=os.getenv("DB_USER"),
-		password=os.getenv("DB_PASSWORD"),
-		host=os.getenv("DB_HOST"),
-		port=int(os.getenv("DB_PORT", "3306")),
-		database=os.getenv("DB_NAME")
-	)
-
-	ssl_options = {"check_hostname": True}
-	ssl_ca = os.getenv("DB_SSL_CA")
-	if ssl_ca:
-		ssl_options["ca"] = ssl_ca
-
-	app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
-		"connect_args": {"ssl": ssl_options}
-	}
-elif database_driver == "postgresql":
-	if database_url:
-		url_banco = parse_postgresql_url(database_url)
-		url_banco = url_banco.set(drivername="postgresql+psycopg2")
-		query = dict(url_banco.query)
-		query["sslmode"] = os.getenv("DB_SSLMODE", query.get("sslmode", "require"))
-		url_banco = url_banco.set(query=query)
-	else:
-		database_username = os.getenv("DB_USERNAME") or os.getenv("DB_USER")
-		database_password = os.getenv("DB_PASSWORD")
-		database_host = os.getenv("DB_HOST")
-		database_name = os.getenv("DB_NAME")
-		missing_settings = [
-			name for name, value in (
-				("DB_USERNAME (ou DB_USER)", database_username),
-				("DB_PASSWORD", database_password),
-				("DB_HOST", database_host),
-				("DB_NAME", database_name)
-			) if not value
-		]
-		if missing_settings:
-			raise ValueError(
-				"Configure as variáveis PostgreSQL: " + ", ".join(missing_settings) + "."
-			)
-		if "://" in database_host or "/" in database_host:
-			raise ValueError(
-				"DB_HOST deve conter somente o hostname mostrado em "
-				"Supabase → Connect → Transaction pooler."
-			)
-		url_banco = URL.create(
-			drivername="postgresql+psycopg2",
-			username=database_username,
-			password=database_password,
-			host=database_host,
-			port=int(os.getenv("DB_PORT", "6543")),
-			database=database_name,
-			query={"sslmode": os.getenv("DB_SSLMODE", "require")}
-		)
-	app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
-else:
-	raise ValueError(
-		"CURRENT_DATABASE/DB_DRIVER deve ser 'postgresql', 'mysql' ou 'sqlite'."
-	)
-
-app.config["SQLALCHEMY_DATABASE_URI"] = url_banco
+app.config.from_object(Config)
 
 supabase_client: Client | None = None
 if supabase_url and supabase_key:
