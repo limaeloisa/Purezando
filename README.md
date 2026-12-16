@@ -54,3 +54,5 @@ Para executar os testes automatizados:
 ```
 
 Os testes cobrem a configuração da URL PostgreSQL, validação de perguntas, quizzes, administração e ranking. Eles usam SQLite em memória e não fazem conexão com Supabase, MySQL, serviços externos ou hardware.
+
+
