@@ -55,4 +55,10 @@ Para executar os testes automatizados:
 
 Os testes cobrem a configuração da URL PostgreSQL, validação de perguntas, quizzes, administração e ranking. Eles usam SQLite em memória e não fazem conexão com Supabase, MySQL, serviços externos ou hardware.
 
+## Documentação detalhada
+
+A documentação completa do projeto, incluindo arquitetura, código, modelos, rotas,
+fluxos de usuário, configuração de banco e explicação da suíte de testes, está em
+[DOCUMENTACAO_PROJETO.txt](DOCUMENTACAO_PROJETO.txt).
+
 

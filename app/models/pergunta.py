@@ -16,17 +16,11 @@ class Pergunta(db.Model):
     opcao_c = db.Column("opcao_c", db.String(255), nullable=False)
     opcao_d = db.Column("opcao_d", db.String(255), nullable=False)
     resposta_correta = db.Column(db.String(1), nullable=False)
+    pontos = db.Column(db.Integer, nullable=False, default=100)
+    dificuldade = db.Column(db.String(20), nullable=False, default="muito_facil")
 
     categoria = db.relationship("Categoria", back_populates="perguntas")
 
     @property
     def opcoes(self):
         return [self.opcao_a, self.opcao_b, self.opcao_c, self.opcao_d]
-
-    @property
-    def pontos(self):
-        return 100
-
-    @property
-    def dificuldade(self):
-        return "muito_facil"
