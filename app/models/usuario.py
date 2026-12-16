@@ -6,7 +6,7 @@ class Usuario(db.Model):
     __tablename__ = "usuario"
 
     id = db.Column(
-        "id_usuario",
+        "id",
         db.Integer,
         primary_key=True,
         autoincrement=True
