@@ -204,6 +204,8 @@ class PerguntaTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/resultado")
         self.assertEqual(db.session.query(ResultadoQuiz).count(), 1)
+        resultado_salvo = db.session.query(ResultadoQuiz).one()
+        self.assertEqual(resultado_salvo.pontuacao_maxima, self.pergunta.pontos)
 
         resultado_response = client.get("/resultado")
         self.assertEqual(resultado_response.status_code, 200)
