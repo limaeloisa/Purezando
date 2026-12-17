@@ -1,4 +1,4 @@
-
+[project]
 name = "purezando"
 version = "0.1.0"
 requires-python = ">=3.12"
@@ -17,3 +17,6 @@ dependencies = [
     "Werkzeug>=3.1.9,<4",
     "WTForms>=3.3.2,<4",
 ]
+
+[tool.vercel]
+entrypoint = "app:app"
