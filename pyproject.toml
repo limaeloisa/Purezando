@@ -1,22 +1,19 @@
-[project]
+
 name = "purezando"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "click>=8.1,<9",
-    "cryptography>=42,<52",
-    "email-validator>=2,<3",
-    "Flask>=3.1,<4",
-    "Flask-SQLAlchemy>=3.1,<4",
-    "Flask-WTF>=1.2,<2",
+    "click>=8.5.1,<9",
+    "cryptography>=51.0.1,<52",
+    "email-validator>=2.4.0,<3",
+    "Flask>=3.1.3,<4",
+    "Flask-SQLAlchemy>=3.1.1,<4",
+    "Flask-WTF>=1.3.0,<2",
     "psycopg2-binary>=2.9.13,<3",
-    "PyMySQL>=1.1,<2",
-    "python-dotenv>=1,<2",
-    "SQLAlchemy>=2,<3",
-    "supabase>=2,<3",
-    "Werkzeug>=3,<4",
-    "WTForms>=3.1,<4",
+    "PyMySQL>=1.2.4,<2",
+    "python-dotenv>=1.2.4,<2",
+    "SQLAlchemy>=2.1.10,<3",
+    "supabase>=2.34.2,<3",
+    "Werkzeug>=3.1.9,<4",
+    "WTForms>=3.3.2,<4",
 ]
-
-[tool.vercel]
-entrypoint = "app:app"
