@@ -59,18 +59,18 @@ def migrate_database_schema():
 	if "pontos" not in columnas_pergunta:
 		with db.engine.begin() as conexao:
 			conexao.execute(text(
-				"ALTER TABLE perguntas ADD COLUMN pontos "
+				"ALTER TABLE pergunta ADD COLUMN pontos "
 				"INTEGER NOT NULL DEFAULT 100"
 			))
 	if "dificuldade" not in columnas_pergunta:
 		with db.engine.begin() as conexao:
 			conexao.execute(text(
-				"ALTER TABLE perguntas ADD COLUMN dificuldade "
+				"ALTER TABLE pergunta ADD COLUMN dificuldade "
 				"VARCHAR(20) NOT NULL DEFAULT 'muito_facil'"
 			))
 		with db.engine.begin() as conexao:
 			conexao.execute(text(
-				"UPDATE perguntas SET dificuldade = CASE "
+				"UPDATE pergunta SET dificuldade = CASE "
 				"WHEN pontos <= 100 THEN 'muito_facil' "
 				"WHEN pontos <= 200 THEN 'facil' "
 				"WHEN pontos <= 300 THEN 'media' "
@@ -86,7 +86,7 @@ def migrate_database_schema():
 			))
 	with db.engine.begin() as conexao:
 		conexao.execute(text(
-			"UPDATE perguntas SET pontos = CASE dificuldade "
+			"UPDATE pergunta SET pontos = CASE dificuldade "
 			"WHEN 'muito_facil' THEN 100 "
 			"WHEN 'facil' THEN 200 "
 			"WHEN 'media' THEN 300 "
